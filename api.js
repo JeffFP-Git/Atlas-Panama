@@ -19,8 +19,10 @@ import { startCaptchaBalanceCheck, lastBalance as lastCaptchaBalance } from './l
 import { startOwnerReminders, REMINDERS } from './lib/ownerReminders.js';
 import * as scheduler from './lib/dailyScheduler.js';
 import { sendEmail, sendWelcomeEmail, sendTrialConvertedEmail, sendKeepConfirmedEmail } from './lib/email.js';
-import { getStripeClient, createCheckoutSession, createMultiCheckoutSession, createManageSession, PRICING } from './lib/stripe.js';
+import { getStripeClient, createCheckoutSession, createMultiCheckoutSession, PRICING } from './lib/stripe.js';
 import * as keep from './lib/keepSelections.js';
+import { registerAccountRoutes } from './lib/accountRoutes.js';
+import { stopRecord } from './lib/billing.js';
 import { t as tEmail } from './lib/emailTranslations.js';
 import { sendAdminAlertEmail } from './lib/adminAlerts.js';
 import * as qaSearchLog from './lib/qaSearchLog.js';
@@ -42,7 +44,7 @@ const app = express();
 // identifiers — logging them verbatim (as query params or POST body fields) means
 // anyone with Railway log access effectively has them. Redact both logging points
 // below (found during the Postmark SMTP outage investigation, Oct 2026).
-const SENSITIVE_FIELD_NAMES = ['token', 'accesstoken', 'apikey', 'api_key', 'password'];
+const SENSITIVE_FIELD_NAMES = ['token', 'accesstoken', 'apikey', 'api_key', 'password', 't', 'code'];
 
 function redactSensitiveQueryParams(url) {
   try {
@@ -50,7 +52,7 @@ function redactSensitiveQueryParams(url) {
     if (!query) return url;
     const params = new URLSearchParams(query);
     let redacted = false;
-    for (const key of params.keys()) {
+    for (const key of [...params.keys()]) {
       if (SENSITIVE_FIELD_NAMES.includes(key.toLowerCase())) {
         params.set(key, 'REDACTED');
         redacted = true;
@@ -1410,7 +1412,8 @@ async function activateFromCheckoutSession(requestId, session, { quiet = false }
   storage.updateSubscriptionRequest(requestId, {
     stripeCustomerId: session.customer,
     stripeSubscriptionId: session.subscription,
-    plan: session.metadata?.plan || request.plan
+    plan: session.metadata?.plan || request.plan,
+    endsAt: null, cancelReason: null, keepAfterTrial: null
   });
   if (onNoCardTrial) {
     storage.updateSubscriptionRequest(requestId, { trialStatus: 'converted' });
@@ -1433,7 +1436,7 @@ async function activateFromCheckoutSession(requestId, session, { quiet = false }
     return 'reactivated';
   }
   await applyTrialRules(requestId, session.subscription);
-  confirmAndScheduleSubscription(requestId);
+  confirmAndScheduleSubscription(requestId, { welcomeEmail: !quiet });
   return 'activated';
 }
 
@@ -1516,6 +1519,7 @@ async function activateKeepSelection(selectionId, session) {
       console.error(`[Keep] Activation failed for ${id}:`, err.message);
     }
   }
+  for (const id of sel.later || []) storage.updateSubscriptionRequest(id, { keepAfterTrial: new Date().toISOString() });
   const first = storage.getSubscriptionRequest(sel.ids[0]);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Panama' });
   const trialEnds = sel.ids.map(id => storage.getSubscriptionRequest(id)?.trialEndsAt).filter(d => d && d > today).sort();
@@ -1632,6 +1636,17 @@ app.post('/admin/bulk-subscribe/select', requireAdminApiKey, (req, res) => {
   return res.json({ ok: true, id: request.id, selected: matchDisplayLabel(request.tipo, match) });
 });
 
+/** Activates monitoring on the free trial with no card (the caller checks eligibility). */
+function startNoCardTrial(id) {
+  const request = storage.getSubscriptionRequest(id);
+  const start = new Date();
+  const trialEndsAt = new Date(start.getTime() + trials.TRIAL_DAYS * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Panama' });
+  trials.recordEmail(request.email);
+  storage.updateSubscriptionRequest(id, { trialStatus: 'trialing_nocard', trialEndsAt, trialStartedAt: start.toISOString() });
+  confirmAndScheduleSubscription(id);
+  console.log(`[Trial] ${id}: no-card free trial started, ends ${trialEndsAt}.`);
+}
+
 // "Start my 30 free days" (plan page, for emails that haven't had a subscription yet):
 // activates monitoring with no card and no Stripe. 5 and 1 days before the end we email
 // pay links; if they don't pay, monitoring stops when the trial ends (lib/dailyScheduler.js).
@@ -1643,12 +1658,7 @@ app.get('/subscribe/request/:id/start-trial', (req, res) => {
   const back = `/payment.html?requestId=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}`;
   if (request.confirmed === true) return res.redirect(303, `${back}&result=trial`);
   if (request.status !== 'completed' || !trials.isEmailEligible(request.email)) return res.redirect(303, back);
-  const start = new Date();
-  const trialEndsAt = new Date(start.getTime() + trials.TRIAL_DAYS * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Panama' });
-  trials.recordEmail(request.email);
-  storage.updateSubscriptionRequest(id, { trialStatus: 'trialing_nocard', trialEndsAt, trialStartedAt: start.toISOString() });
-  confirmAndScheduleSubscription(id);
-  console.log(`[Trial] ${id}: no-card free trial started, ends ${trialEndsAt}.`);
+  startNoCardTrial(id);
   return res.redirect(303, `${back}&result=trial`);
 });
 
@@ -1830,31 +1840,27 @@ app.get('/subscribe/request/:id/checkout-success', async (req, res) => {
   }
 });
 
-// "Manage my subscription" link in every subscriber email: checks the per-subscription
-// access token, then sends them to Stripe's hosted Customer Portal (update card, see
-// invoices, cancel at period end). Cancelling there makes Stripe send
-// customer.subscription.deleted when the paid period ends, which stops monitoring.
-app.get('/subscribe/request/:id/manage', async (req, res) => {
+// "Manage subscription" links in emails sent before Dec 21 2026. This token is NOT proof of
+// owning the inbox (/subscribe/submit returns it to whoever filled in the form), so it only
+// leads to the login page with the email filled in. Newer emails link to /account/open.
+app.get('/subscribe/request/:id/manage', (req, res) => {
   const request = storage.getSubscriptionRequest(req.params.id);
-  if (!request || !request.accessToken || request.accessToken !== req.query.token) {
-    return res.status(404).send('Link not found or expired. / Enlace no encontrado o vencido.');
-  }
-  if (!request.stripeCustomerId) {
-    return res.redirect('/contact');
-  }
-  try {
-    const url = await createManageSession(request.stripeCustomerId, request.language);
-    return res.redirect(303, url);
-  } catch (err) {
-    console.error(`[Manage] Could not open Stripe Customer Portal for ${request.id}:`, err.message);
-    await sendAdminAlertEmail({
-      subject: `Manage-subscription link failed: ${request.email}`,
-      context: 'GET /subscribe/request/:id/manage',
-      subscription: request,
-      error: err
-    }).catch(() => {});
-    return res.redirect('/contact');
-  }
+  if (!request || !request.accessToken || request.accessToken !== req.query.token) return res.redirect(303, '/login');
+  return res.redirect(303, `/login?e=${encodeURIComponent(request.email)}`);
+});
+
+// Client login and "My subscriptions" (lib/accountRoutes.js)
+registerAccountRoutes(app, {
+  enqueueSearch(requestId) {
+    const jobId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    jobs.set(jobId, { id: jobId, type: 'subscriptionPipeline', status: 'queued', payload: { requestId }, enqueuedAt: new Date().toISOString(), logs: [] });
+    queue.unshift(jobId); // someone is waiting on the page
+    maybeStartNext();
+  },
+  startNoCardTrial,
+  activateSelection: activateKeepSelection,
+  selectMatch: (request, index) => completeWithMatch(request, request.matches[index]),
+  matchLabel: matchDisplayLabel
 });
 
 // Stripe webhook — durable backup activation path, primarily useful once the app is
@@ -1903,17 +1909,15 @@ app.post('/webhooks/stripe', async (req, res) => {
     const matches = storage.listSubscriptionRequests()
       .filter(s => s.stripeSubscriptionId === stripeSub.id && s.status !== 'cancelled');
     for (const s of matches) {
-      try {
-        scheduler.stopDailyJob(s.id);
-      } catch (err) {
-        console.error(`[Stripe webhook] Error stopping job for ${s.id}:`, err);
-      }
-      storage.updateSubscriptionRequest(s.id, { scheduled: false, status: 'cancelled', cancelledAt: new Date().toISOString() });
+      stopRecord(s.id);
       console.log(`[Stripe webhook] Stopped monitoring ${s.id} — Stripe subscription ${stripeSub.id} ended`);
+    }
+    // One alert per Stripe subscription, however many properties it covered
+    if (matches.length) {
       await sendAdminAlertEmail({
-        subject: `Subscription ended: ${s.email}`,
+        subject: `Subscription ended: ${matches[0].email}${matches.length > 1 ? ` (${matches.length} properties/entities)` : ''}`,
         context: 'POST /webhooks/stripe (customer.subscription.deleted)',
-        subscription: s,
+        subscription: matches[0],
         error: `Stripe subscription ${stripeSub.id} ended (cancellation reason: ${stripeSub.cancellation_details?.reason || 'unknown'}). Monitoring stopped — informational, no action needed.`
       }).catch(() => {});
     }
@@ -2339,6 +2343,15 @@ function matchIdentityFields(tipo, match) {
   };
 }
 
+/** Stores the chosen registry match on the request (status 'completed'). */
+function completeWithMatch(request, match) {
+  const storedMatchData = { ...match, ...renderMatchAsPropertyData(match) };
+  return storage.updateSubscriptionRequest(request.id, {
+    status: 'completed', ...matchIdentityFields(request.tipo, match), datosDelFolio: storedMatchData,
+    datosDelInmueble: request.tipo === 'inmueble' ? storedMatchData : null, matches: null
+  });
+}
+
 function matchDisplayLabel(tipo, match) {
   if (tipo === 'inmueble') {
     const folio = match['FOLIO'] || '';
@@ -2354,7 +2367,13 @@ function matchDisplayLabel(tipo, match) {
 
 async function processSubscriptionPipeline(requestId) {
   const startTime = Date.now();
-  rpAccounts.assertLoginsNotPaused();
+  try {
+    rpAccounts.assertLoginsNotPaused();
+  } catch (err) {
+    // Someone is watching the account page: show "search failed" instead of waiting forever.
+    if (storage.getSubscriptionRequest(requestId)?.viaAccount) storage.updateSubscriptionRequest(requestId, { status: 'error', error: err.message });
+    throw err;
+  }
   const request = storage.getSubscriptionRequest(requestId);
   if (!request) {
     console.error(`   ❌ [Pipeline ${requestId}] Request not found`);
@@ -2459,18 +2478,13 @@ async function processSubscriptionPipeline(requestId) {
 
     const lang = request.language === 'en' ? 'en' : 'es';
 
-    // Bulk signups (POST /admin/bulk-subscribe) never email the subscriber per item:
-    // one match → activated on the free trial; anything else waits for admin review.
-    if (request.bulk === true) {
+    // Bulk signups (POST /admin/bulk-subscribe) and searches from the client's account page
+    // never send an email here. Bulk: one match → activated on the free trial. Account:
+    // the page shows the result and the client approves it there.
+    if (request.bulk === true || request.viaAccount === true) {
       if (searchResult.classification === 'A') {
-        const match = searchResult.matches[0];
-        const identity = matchIdentityFields(request.tipo, match);
-        const storedMatchData = { ...match, ...renderMatchAsPropertyData(match) };
-        storage.updateSubscriptionRequest(requestId, {
-          status: 'completed', ...identity, datosDelFolio: storedMatchData,
-          datosDelInmueble: request.tipo === 'inmueble' ? storedMatchData : null
-        });
-        activateBulkTrial(requestId);
+        completeWithMatch(request, searchResult.matches[0]);
+        if (request.bulk === true) activateBulkTrial(requestId);
       } else if (searchResult.classification === 'B') {
         storage.updateSubscriptionRequest(requestId, { status: 'needs_disambiguation', matches: searchResult.matches.slice(0, 15), matchCount: searchResult.count });
       } else if (searchResult.classification === 'C') {
@@ -2478,7 +2492,7 @@ async function processSubscriptionPipeline(requestId) {
       } else {
         storage.updateSubscriptionRequest(requestId, { status: 'no_match' });
       }
-      console.log(`   ✅ [Pipeline ${requestId}] Bulk item: classification ${searchResult.classification} (no email sent).`);
+      console.log(`   ✅ [Pipeline ${requestId}] ${request.bulk === true ? 'Bulk' : 'Account page'} item: classification ${searchResult.classification} (no email sent).`);
       return;
     }
 

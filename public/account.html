@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Atlas Panama</title>
+  <link rel="stylesheet" href="/account.css">
+</head>
+<body>
+  <nav class="nav-bar">
+    <a href="/" class="nav-brand">Atlas Panama</a>
+    <span class="lang-toggle">
+      <button type="button" id="langEs" class="lang-btn">ES</button>
+      <button type="button" id="langEn" class="lang-btn">EN</button>
+    </span>
+  </nav>
+
+  <div id="msg" class="card msg hidden" role="status"></div>
+
+  <section class="card">
+    <div class="top">
+      <div><h1 data-i18n="title"></h1><div class="email" id="email"></div></div>
+      <button type="button" class="btn small" id="logout" data-i18n="logout"></button>
+    </div>
+    <div id="billing" style="margin-top:12px;"></div>
+  </section>
+
+  <section class="card">
+    <div class="top" style="flex-wrap:nowrap;align-items:center;">
+      <h2 data-i18n="addTitle"></h2>
+      <button type="button" class="btn primary small" id="addToggle" data-i18n="addButton" aria-expanded="false"></button>
+    </div>
+    <form id="addForm" class="hidden" novalidate>
+      <div class="radios" id="tipos">
+        <label><input type="radio" name="tipo" value="inmueble" checked><span data-i18n="inmueble"></span></label>
+        <label><input type="radio" name="tipo" value="mercantil"><span data-i18n="mercantil"></span></label>
+        <label><input type="radio" name="tipo" value="fundacion"><span data-i18n="fundacion"></span></label>
+      </div>
+      <div id="propFields">
+        <div class="two">
+          <div><label for="folio" data-i18n="folio"></label><input type="text" id="folio" inputmode="numeric"></div>
+          <div><label for="codigo" data-i18n="codigo"></label><input type="text" id="codigo" inputmode="numeric"></div>
+        </div>
+        <label for="ownerName" data-i18n="ownerName"></label><input type="text" id="ownerName">
+      </div>
+      <div id="entityFields" class="hidden">
+        <label for="name" data-i18n="name"></label><input type="text" id="name">
+        <label for="ruc" data-i18n="ruc"></label><input type="text" id="ruc">
+      </div>
+      <label for="nickname" data-i18n="nickname"></label><input type="text" id="nickname" maxlength="80">
+      <div id="addError" class="msg err hidden" role="alert" style="margin:14px 0 0;"></div>
+      <button class="btn primary wide" id="addBtn" data-i18n="search"></button>
+      <p class="note" data-i18n="addNote"></p>
+    </form>
+    <div id="pending" style="margin-top:14px;"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="listTitle"></h2>
+    <p class="lead hidden" id="empty" data-i18n="empty"></p>
+    <div id="listBox">
+      <input type="search" id="filter" class="hidden" data-i18n-placeholder="filter">
+      <div class="toolbar">
+        <div class="line">
+          <label class="all"><input type="checkbox" id="selectAll"><span id="selectAllText"></span></label>
+          <button type="button" class="btn small" id="renewBtn"></button>
+          <button type="button" class="btn small danger" id="cancelBtn"></button>
+        </div>
+      </div>
+      <div id="list"></div>
+    </div>
+  </section>
+
+  <dialog id="dialog"></dialog>
+
+  <script>
+    const T = {
+      es: {
+        title: 'Mis suscripciones', logout: 'Cerrar sesión', loading: 'Cargando…',
+        addTitle: 'Agregar una propiedad o entidad', addButton: '+ Agregar',
+        inmueble: 'Propiedad', mercantil: 'Sociedad (S.A., etc.)', fundacion: 'Fundación',
+        folio: 'Folio (Finca)', codigo: 'Código de Ubicación (opcional)', ownerName: 'Nombre del propietario (opcional si tiene el Folio)',
+        name: 'Nombre registrado', ruc: 'RUC (opcional si tiene el nombre)', nickname: 'Nombre corto para sus correos (opcional)',
+        search: 'Buscar en el Registro Público', addNote: 'Buscar no cuesta nada. Antes de agregarla le mostraremos el resultado y el precio para que lo apruebe.',
+        detailsProp: 'Escriba el Folio o el nombre del propietario.', detailsEntity: 'Escriba el nombre o el RUC.',
+        searching: 'Buscando en el Registro Público… puede tardar un par de minutos. Puede dejar esta página abierta o volver más tarde.',
+        ready: 'Encontrada. ¿Desea agregarla?', duplicate: 'Ya la estamos monitoreando en su cuenta.', approveAdd: 'Agregar', dismiss: 'Descartar',
+        choose: 'Encontramos varias. ¿Cuál es la suya?', pick: 'Es esta',
+        refine: 'Hay demasiados resultados. Agregue otro dato (por ejemplo el Código de Ubicación o el nombre completo) y busque de nuevo.',
+        no_match: 'No encontramos nada con esos datos. Revíselos y busque de nuevo, o escríbanos a operations@atlaspanama.com.',
+        error: 'La búsqueda falló. Intente de nuevo en unos minutos.',
+        listTitle: 'Propiedades y entidades ({n})', empty: 'Todavía no tiene suscripciones. Agregue su primera propiedad o entidad arriba: los primeros 6 meses son gratis y sin tarjeta.',
+        emptyPaid: 'No tiene suscripciones. Puede agregar una propiedad o entidad arriba.',
+        filter: 'Buscar en mi lista…', selectAll: 'Seleccionar todas', selected: '{n} seleccionadas',
+        renew: 'Renovar', cancel: 'Cancelar', renewN: 'Renovar ({n})', cancelN: 'Cancelar ({n})',
+        s_active: 'Activa', s_trial: 'Prueba gratis', s_ending: 'Cancelada', s_ended: 'Terminada',
+        d_trial: 'Gratis hasta el {date}; luego se detiene si no la renueva', d_kept: 'Gratis hasta el {date}; luego continúa en su suscripción',
+        d_ending: 'Monitoreada hasta el {date}', d_ended: 'Ya no la monitoreamos', d_resumable: 'Detenida; le queda prueba gratis hasta el {date}',
+        month: 'al mes', year: 'al año',
+        billLine: '{count} propiedades/entidades', billLine1: '1 propiedad/entidad', nextCharge: 'Próximo cobro: {date}', billEnding: 'Termina el {date}; no se cobrará de nuevo', card: 'Tarjeta terminada en {last4}',
+        cardProblem: 'El último cobro falló. Actualice su tarjeta para no perder el monitoreo.', portal: 'Cambiar tarjeta / ver facturas',
+        billingError: 'No pudimos consultar sus datos de pago en este momento. Vuelva a cargar la página en unos minutos.',
+        q_title: '¿Aprueba este cambio?', q_change: 'Con este cambio, su suscripción pasará de {from} a {to} {per}. ¿Lo aprueba?',
+        q_undo: 'Su próximo cobro, el {date}, será de {to} en vez de {from}. No se cobra nada hoy: el período actual ya está pagado. ¿Lo aprueba?',
+        q_today: 'Hoy se cobrarán {amount} por el resto del período actual (hasta el {date}).',
+        q_next: 'En su próxima factura ({date}) se sumarán {amount} por el resto del período actual. Hoy no se cobra nada.',
+        q_nocharge: 'Hoy no se cobra nada. El próximo cobro será el {date}.',
+        q_card: 'Se usará su tarjeta terminada en {last4}; no tiene que volver a escribirla.',
+        q_later: '{count} en prueba gratis: siguen gratis hasta el {date} y luego se suman {amount} {per} a su suscripción.',
+        q_trial: 'Los primeros 6 meses son gratis, sin tarjeta. Le avisaremos antes de que terminen para que decida si continúa.',
+        q_resume: 'La prueba gratis continúa, sin costo.',
+        q_checkout: 'Elija su plan. En el siguiente paso escribirá su tarjeta en la página segura de Stripe.',
+        q_firstCharge: 'El primer cobro será el {date}, al terminar la prueba gratis.', q_payToday: 'El primer cobro se hace hoy.',
+        q_planMonthly: '{amount} al mes', q_planAnnual: '{amount} al año',
+        q_dup: 'Ya está en su cuenta y no se agregará otra vez: {list}',
+        q_blocked: 'Su último cobro falló. Primero actualice su tarjeta con el botón "Cambiar tarjeta / ver facturas" y luego intente de nuevo.',
+        q_nothing: 'No hay nada que cambiar en lo que seleccionó.',
+        approve: 'Sí, apruebo', toPayment: 'Continuar al pago', back: 'Volver', close: 'Cerrar', working: 'Procesando…',
+        c_title: '¿Cancelar {n}?', c_paid: 'Seguiremos monitoreando lo que ya pagó hasta el final del período. Después se detiene y no se vuelve a cobrar. No hay reembolsos por el período actual.',
+        c_trial: 'Las que están en prueba gratis se detienen hoy mismo.', c_kept: 'Las que aprobó para después de la prueba gratis siguen gratis hasta que termine y luego se detienen.',
+        c_undo: 'Puede renovarlas cuando quiera desde esta página.', c_reason: 'Motivo (opcional)',
+        r_: 'Prefiero no decir', r_sold: 'La vendí o ya no es mía', r_too_expensive: 'Es muy caro', r_unused: 'No lo uso', r_other: 'Otro',
+        c_confirm: 'Sí, cancelar', c_back: 'No cancelar',
+        done_renew: 'Listo. Le enviamos un correo con el detalle.', done_cancel: 'Cancelación registrada. Le enviamos un correo con el detalle.', done_paid: 'Pago recibido. Sus suscripciones están activas.',
+        e_quote_changed: 'Algo cambió mientras decidía. Revise el nuevo detalle.', e_card_declined: 'Su banco rechazó el cobro y no cambiamos nada. Actualice su tarjeta e intente de nuevo.',
+        e_payment_problem: 'Su último cobro falló. Actualice su tarjeta e intente de nuevo.', e_too_many_requests: 'Demasiadas búsquedas en una hora. Intente más tarde.',
+        e_other: 'Algo falló y no se hizo ningún cambio. Intente de nuevo en un momento o escríbanos a operations@atlaspanama.com.'
+      },
+      en: {
+        title: 'My subscriptions', logout: 'Log out', loading: 'Loading…',
+        addTitle: 'Add a property or entity', addButton: '+ Add',
+        inmueble: 'Property', mercantil: 'Company (S.A., etc.)', fundacion: 'Foundation',
+        folio: 'Folio (Finca)', codigo: 'Location Code (optional)', ownerName: 'Owner\'s name (optional if you have the Folio)',
+        name: 'Registered name', ruc: 'RUC (optional if you have the name)', nickname: 'Short name for your emails (optional)',
+        search: 'Search the Registro Público', addNote: 'Searching is free. Before adding it, we\'ll show you the result and the price for you to approve.',
+        detailsProp: 'Enter the Folio or the owner\'s name.', detailsEntity: 'Enter the name or the RUC.',
+        searching: 'Searching the Registro Público… this can take a couple of minutes. You can leave this page open or come back later.',
+        ready: 'Found it. Do you want to add it?', duplicate: 'We\'re already monitoring this one in your account.', approveAdd: 'Add', dismiss: 'Dismiss',
+        choose: 'We found several. Which one is yours?', pick: 'This one',
+        refine: 'There are too many results. Add another detail (such as the Location Code or the full name) and search again.',
+        no_match: 'We found nothing with those details. Check them and search again, or write to operations@atlaspanama.com.',
+        error: 'The search failed. Try again in a few minutes.',
+        listTitle: 'Properties and entities ({n})', empty: 'You have no subscriptions yet. Add your first property or entity above: the first 6 months are free, with no card.',
+        emptyPaid: 'You have no subscriptions. You can add a property or entity above.',
+        filter: 'Search my list…', selectAll: 'Select all', selected: '{n} selected',
+        renew: 'Renew', cancel: 'Cancel', renewN: 'Renew ({n})', cancelN: 'Cancel ({n})',
+        s_active: 'Active', s_trial: 'Free trial', s_ending: 'Cancelled', s_ended: 'Ended',
+        d_trial: 'Free until {date}; stops then unless you renew it', d_kept: 'Free until {date}; then continues in your subscription',
+        d_ending: 'Monitored until {date}', d_ended: 'No longer monitored', d_resumable: 'Stopped; free trial left until {date}',
+        month: 'per month', year: 'per year',
+        billLine: '{count} properties/entities', billLine1: '1 property/entity', nextCharge: 'Next charge: {date}', billEnding: 'Ends on {date}; you won\'t be charged again', card: 'Card ending in {last4}',
+        cardProblem: 'The last charge failed. Update your card so monitoring doesn\'t stop.', portal: 'Change card / see invoices',
+        billingError: 'We couldn\'t read your payment details right now. Reload the page in a few minutes.',
+        q_title: 'Do you approve this change?', q_change: 'With this change, your subscription will go from {from} to {to} {per}. Do you approve?',
+        q_undo: 'Your next charge, on {date}, will be {to} instead of {from}. Nothing is charged today: the current period is already paid. Do you approve?',
+        q_today: '{amount} will be charged today for the rest of the current period (until {date}).',
+        q_next: 'Your next bill ({date}) will also include {amount} for the rest of the current period. Nothing is charged today.',
+        q_nocharge: 'Nothing is charged today. The next charge will be on {date}.',
+        q_card: 'We\'ll use your card ending in {last4}; you don\'t need to enter it again.',
+        q_later: '{count} on a free trial: still free until {date}, then {amount} {per} is added to your subscription.',
+        q_trial: 'The first 6 months are free, with no card. We\'ll let you know before they end so you can decide whether to continue.',
+        q_resume: 'The free trial continues at no cost.',
+        q_checkout: 'Choose your plan. In the next step you\'ll enter your card on Stripe\'s secure page.',
+        q_firstCharge: 'The first charge will be on {date}, when the free trial ends.', q_payToday: 'The first charge is made today.',
+        q_planMonthly: '{amount} per month', q_planAnnual: '{amount} per year',
+        q_dup: 'Already in your account, so it won\'t be added again: {list}',
+        q_blocked: 'Your last charge failed. First update your card with the "Change card / see invoices" button, then try again.',
+        q_nothing: 'There is nothing to change in what you selected.',
+        approve: 'Yes, I approve', toPayment: 'Continue to payment', back: 'Go back', close: 'Close', working: 'Working…',
+        c_title: 'Cancel {n}?', c_paid: 'We\'ll keep monitoring what you already paid for until the end of the period. Then it stops and isn\'t charged again. There are no refunds for the current period.',
+        c_trial: 'The ones on a free trial stop today.', c_kept: 'The ones you approved to continue after the free trial stay free until it ends, then stop.',
+        c_undo: 'You can renew them any time from this page.', c_reason: 'Reason (optional)',
+        r_: 'I\'d rather not say', r_sold: 'I sold it or no longer own it', r_too_expensive: 'Too expensive', r_unused: 'I don\'t use it', r_other: 'Other',
+        c_confirm: 'Yes, cancel', c_back: 'Don\'t cancel',
+        done_renew: 'Done. We emailed you the details.', done_cancel: 'Cancellation recorded. We emailed you the details.', done_paid: 'Payment received. Your subscriptions are active.',
+        e_quote_changed: 'Something changed while you were deciding. Check the new details.', e_card_declined: 'Your bank declined the charge and we changed nothing. Update your card and try again.',
+        e_payment_problem: 'Your last charge failed. Update your card and try again.', e_too_many_requests: 'Too many searches in one hour. Try again later.',
+        e_other: 'Something failed and no change was made. Try again in a moment or write to operations@atlaspanama.com.'
+      }
+    };
+    const $ = id => document.getElementById(id);
+    let lang = null, data = null, selected = new Set(), message = null, pollTimer = null;
+    try { lang = localStorage.getItem('atlaspanama_lang'); } catch (e) {}
+    const t = (k, v = {}) => (T[lang][k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const usd = cents => '$' + (cents / 100).toFixed(2).replace(/\.00$/, '');
+    const per = plan => t(plan === 'annual' ? 'year' : 'month');
+    const day = d => { if (!d) return ''; const [y, m, x] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, x)).toLocaleDateString(lang === 'en' ? 'en-US' : 'es-PA', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }); };
+    const errText = code => t(T[lang]['e_' + code] ? 'e_' + code : 'e_other');
+
+    const LISTED = ['active', 'trial', 'ending', 'ended'];
+    const canRenew = i => i.state === 'ending' || i.state === 'ended' || (i.state === 'trial' && !i.keepAfterTrial);
+    const canCancel = i => i.state === 'active' || i.state === 'trial';
+    const listed = () => data.items.filter(i => LISTED.includes(i.state));
+    const visible = () => { const f = $('filter').value.trim().toLowerCase(); return listed().filter(i => !f || (i.name + ' ' + (i.owner || '')).toLowerCase().includes(f)); };
+    const chosen = test => listed().filter(i => selected.has(i.id) && test(i)).map(i => i.id);
+
+    async function api(url, body) {
+      try {
+        const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, language: lang }) } : undefined);
+        if (r.status === 401) { location.replace('/login'); return new Promise(() => {}); }
+        return await r.json();
+      } catch (e) { return { ok: false, error: 'other' }; }
+    }
+
+    function detail(i) {
+      if (i.state === 'active') { const b = data.billing.find(x => x.id === i.sub); return b ? `${usd(b.unit)} ${per(b.plan)}` : ''; }
+      if (i.state === 'trial') return t(i.keepAfterTrial ? 'd_kept' : 'd_trial', { date: day(i.trialEndsAt) });
+      if (i.state === 'ending') return t('d_ending', { date: day(i.endsAt) });
+      return i.resumable ? t('d_resumable', { date: day(i.trialEndsAt) }) : t('d_ended');
+    }
+
+    function render() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); el.setAttribute('aria-label', el.placeholder); });
+      $('langEs').classList.toggle('active', lang === 'es');
+      $('langEn').classList.toggle('active', lang === 'en');
+      $('msg').className = `card msg ${message ? message.kind : 'hidden'}`;
+      $('msg').textContent = message ? message.text() : '';
+      if (!data) { $('email').textContent = t('loading'); return; }
+      $('email').textContent = data.email;
+
+      $('billing').innerHTML = (data.billingError ? `<div class="msg err">${esc(t('billingError'))}</div>` : '') + data.billing.map(b => {
+        const problem = !['active', 'trialing'].includes(b.status);
+        const head = b.count ? `<b>${usd(b.amount)} ${per(b.plan)}</b> · ${esc(b.count === 1 ? t('billLine1') : t('billLine', { count: b.count }))}` : `<b>${esc(t('s_ending'))}</b>`;
+        return `<div class="bill"><div>${head}
+          ${problem ? `<span class="warn">${esc(t('cardProblem'))}</span>` : `<span>${esc(t(b.count ? 'nextCharge' : 'billEnding', { date: day(b.nextCharge) }))}</span>`}
+          ${b.card ? `<span>${esc(t('card', { last4: b.card.last4 }))}</span>` : ''}</div>
+          <button type="button" class="btn small" data-portal="${esc(b.id)}">${esc(t('portal'))}</button></div>`;
+      }).join('');
+
+      $('pending').innerHTML = data.items.filter(i => !LISTED.includes(i.state)).map(i => {
+        const dismiss = `<button type="button" class="btn small" data-dismiss="${esc(i.id)}">${esc(t('dismiss'))}</button>`;
+        let body = `<div class="sub">${esc(t(i.duplicate ? 'duplicate' : i.state))}</div>`;
+        if (i.state === 'choose') body += (i.matches || []).map(m => `<div class="pick"><span>${esc(m.label)}</span><button type="button" class="btn small primary" data-pick="${esc(i.id)}" data-index="${m.index}">${esc(t('pick'))}</button></div>`).join('') + `<div class="actions">${dismiss}</div>`;
+        else if (i.state === 'ready') body += `<div class="actions">${i.duplicate ? '' : `<button type="button" class="btn small primary" data-add="${esc(i.id)}">${esc(t('approveAdd'))}</button>`}${dismiss}</div>`;
+        else if (i.state !== 'searching') body += `<div class="actions">${dismiss}</div>`;
+        return `<div class="pending"><strong>${esc(i.name)}</strong>${i.owner ? `<div class="sub">${esc(i.owner)}</div>` : ''}${body}</div>`;
+      }).join('');
+
+      const all = listed();
+      $('listTitle').textContent = t('listTitle', { n: all.length });
+      $('empty').classList.toggle('hidden', all.length > 0);
+      $('empty').textContent = t(data.trialEligible ? 'empty' : 'emptyPaid');
+      $('listBox').classList.toggle('hidden', all.length === 0);
+      $('filter').classList.toggle('hidden', all.length < 10);
+      const order = { ending: 0, active: 1, trial: 2, ended: 3 };
+      $('list').innerHTML = visible().sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'es', { numeric: true })).map(i =>
+        `<div class="row"><label><input type="checkbox" value="${esc(i.id)}" ${selected.has(i.id) ? 'checked' : ''}><span><span class="name">${esc(i.name)}</span><br><span class="sub"><span class="badge ${i.state}">${esc(t('s_' + i.state))}</span> ${esc(detail(i))}</span></span></label>
+        ${canRenew(i) ? `<button type="button" class="btn small" data-renew="${esc(i.id)}">${esc(t('renew'))}</button>` : canCancel(i) ? `<button type="button" class="btn small danger" data-cancel="${esc(i.id)}">${esc(t('cancel'))}</button>` : ''}</div>`).join('');
+      renderToolbar();
+    }
+
+    function renderToolbar() {
+      const vis = visible(), n = vis.filter(i => selected.has(i.id)).length;
+      $('selectAll').checked = vis.length > 0 && n === vis.length;
+      $('selectAll').indeterminate = n > 0 && n < vis.length;
+      $('selectAllText').textContent = selected.size ? t('selected', { n: selected.size }) : t('selectAll');
+      const r = chosen(canRenew).length, c = chosen(canCancel).length;
+      $('renewBtn').textContent = r ? t('renewN', { n: r }) : t('renew');
+      $('cancelBtn').textContent = c ? t('cancelN', { n: c }) : t('cancel');
+      $('renewBtn').disabled = !r || data.billingError;
+      $('cancelBtn').disabled = !c || data.billingError;
+    }
+
+    async function load() {
+      const r = await api('/account/data');
+      if (!r.ok) { say('err', () => errText(r.error)); return; }
+      if (!lang) lang = r.language || (/^en\b/i.test(navigator.language || '') ? 'en' : 'es');
+      data = r;
+      const ids = new Set(listed().map(i => i.id));
+      selected = new Set([...selected].filter(id => ids.has(id)));
+      render();
+      clearTimeout(pollTimer);
+      if (data.items.some(i => i.state === 'searching')) pollTimer = setTimeout(load, 5000);
+    }
+    function say(kind, text) { message = { kind, text }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+    // ---- dialogs ----
+    const dlg = $('dialog');
+    const listHtml = names => `<ul>${[...names].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+    const busy = btn => { dlg.querySelectorAll('button').forEach(b => { b.disabled = true; }); btn.textContent = t('working'); };
+
+    async function askApproval(ids, plan = 'monthly', notice = null) {
+      const r = await api('/account/quote', { ids, plan });
+      if (!r.ok) { if (dlg.open) dlg.close(); say('err', () => errText(r.error)); return; }
+      const q = r.quote, g = q.groups, parts = [];
+      const names = [...g.add, ...g.undo, ...g.startTrial, ...g.resumeTrial, ...g.keepLater].map(id => q.names[id]);
+      const actionable = names.length > 0 && !q.blocked;
+      if (names.length) parts.push(listHtml(names));
+      for (const c of q.changes) {
+        const v = { from: usd(c.fromAmount), to: usd(c.toAmount), per: per(c.plan), date: day(c.nextCharge), amount: usd(c.proration.amount) };
+        if (!c.add) { parts.push(`<p class="big">${esc(t('q_undo', v))}</p>`); continue; }
+        parts.push(`<p class="big">${esc(t('q_change', v))}</p>`);
+        parts.push(`<p>${esc(t(c.proration.amount > 0 ? (c.proration.when === 'today' ? 'q_today' : 'q_next') : 'q_nocharge', v))}</p>`);
+        if (c.card) parts.push(`<p>${esc(t('q_card', c.card))}</p>`);
+      }
+      if (q.later) {
+        parts.push(`<p${q.changes.length ? '' : ' class="big"'}>${esc(t('q_later', { count: q.later.count, date: day(q.later.from), amount: usd(q.later.count * q.later.unit), per: per(q.later.plan) }))}</p>`);
+        if (q.later.card && !q.changes.length) parts.push(`<p>${esc(t('q_card', q.later.card))}</p>`);
+      }
+      if (g.startTrial.length) parts.push(`<p class="big">${esc(t('q_trial'))}</p>`);
+      if (g.resumeTrial.length) parts.push(`<p>${esc(t('q_resume'))}</p>`);
+      if (q.checkout) {
+        const n = q.checkout.ids.length;
+        parts.push(`<p>${esc(t('q_checkout'))}</p><div class="radios" style="margin-bottom:12px;">
+          <label><input type="radio" name="plan" value="monthly" ${q.checkout.plan === 'monthly' ? 'checked' : ''}>${esc(t('q_planMonthly', { amount: usd(n * data.prices.monthly) }))}</label>
+          <label><input type="radio" name="plan" value="annual" ${q.checkout.plan === 'annual' ? 'checked' : ''}>${esc(t('q_planAnnual', { amount: usd(n * data.prices.annual) }))}</label></div>`);
+        parts.push(`<p>${esc(q.checkout.firstCharge ? t('q_firstCharge', { date: day(q.checkout.firstCharge) }) : t('q_payToday'))}</p>`);
+        if (q.checkout.later.length) parts.push(`<p>${esc(t('q_later', { count: q.checkout.later.length, date: day(data.items.filter(i => q.checkout.later.includes(i.id)).map(i => i.trialEndsAt).sort()[0]), amount: usd(q.checkout.later.length * q.checkout.unit), per: per(q.checkout.plan) }))}</p>`);
+      }
+      if (g.duplicate.length) parts.push(`<p>${esc(t('q_dup', { list: g.duplicate.map(id => q.names[id]).join(', ') }))}</p>`);
+      if (q.blocked) parts.push(`<div class="msg err">${esc(t('q_blocked'))}</div>`);
+      else if (!names.length) parts.push(`<p>${esc(t('q_nothing'))}</p>`);
+
+      dlg.innerHTML = `<h2>${esc(t('q_title'))}</h2>${notice ? `<div class="msg err">${esc(notice)}</div>` : ''}${parts.join('')}
+        <div class="actions"><button type="button" class="btn" id="dBack">${esc(t(actionable ? 'back' : 'close'))}</button>${actionable ? `<button type="button" class="btn primary" id="dOk">${esc(t(q.checkout ? 'toPayment' : 'approve'))}</button>` : ''}</div>`;
+      if (!dlg.open) dlg.showModal();
+      $('dBack').onclick = () => dlg.close();
+      dlg.querySelectorAll('input[name=plan]').forEach(x => { x.onchange = () => askApproval(ids, x.value); });
+      if (actionable) $('dOk').onclick = async () => {
+        busy($('dOk'));
+        const a = await api('/account/approve', { ids, plan: q.checkout?.plan || plan, at: q.at, key: q.key });
+        if (a.ok && a.url) { location.href = a.url; return; }
+        if (!a.ok) { askApproval(ids, plan, errText(a.error)); return; }
+        dlg.close();
+        selected.clear();
+        await load();
+        say('ok', () => t('done_renew'));
+      };
+    }
+
+    function askCancel(ids) {
+      const items = data.items.filter(i => ids.includes(i.id));
+      const notes = [];
+      if (items.some(i => i.state === 'active')) notes.push('c_paid');
+      if (items.some(i => i.state === 'trial' && !i.keepAfterTrial)) notes.push('c_trial');
+      if (items.some(i => i.state === 'trial' && i.keepAfterTrial)) notes.push('c_kept');
+      notes.push('c_undo');
+      dlg.innerHTML = `<h2>${esc(t('c_title', { n: items.length }))}</h2>${listHtml(items.map(i => i.name))}${notes.map(k => `<p>${esc(t(k))}</p>`).join('')}
+        <label for="reason">${esc(t('c_reason'))}</label><select id="reason">${['', 'sold', 'too_expensive', 'unused', 'other'].map(k => `<option value="${k}">${esc(t('r_' + k))}</option>`).join('')}</select>
+        <div class="actions"><button type="button" class="btn" id="dBack">${esc(t('c_back'))}</button><button type="button" class="btn danger primary" id="dOk">${esc(t('c_confirm'))}</button></div>`;
+      dlg.showModal();
+      $('dBack').onclick = () => dlg.close();
+      $('dOk').onclick = async () => {
+        const reason = $('reason').value;
+        busy($('dOk'));
+        const r = await api('/account/cancel', { ids, reason });
+        dlg.close();
+        if (r.ok) selected.clear();
+        await load();
+        say(r.ok ? 'ok' : 'err', () => (r.ok ? t('done_cancel') : errText(r.error)));
+      };
+    }
+
+    // ---- events ----
+    document.addEventListener('click', async ev => {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      const d = b.dataset;
+      if (d.renew || d.add) askApproval([d.renew || d.add]);
+      else if (d.cancel) askCancel([d.cancel]);
+      else if (d.dismiss) { b.disabled = true; await api('/account/cancel', { ids: [d.dismiss] }); load(); }
+      else if (d.pick) { b.disabled = true; const r = await api('/account/items/select', { id: d.pick, index: Number(d.index) }); await load(); if (r.ok && !data.items.find(i => i.id === d.pick)?.duplicate) askApproval([d.pick]); }
+      else if (d.portal) { b.disabled = true; const r = await api('/account/portal', { sub: d.portal }); if (r.ok) location.href = r.url; else { b.disabled = false; say('err', () => errText(r.error)); } }
+    });
+    $('list').onchange = ev => { if (ev.target.checked) selected.add(ev.target.value); else selected.delete(ev.target.value); renderToolbar(); };
+    $('selectAll').onchange = ev => { for (const i of visible()) { if (ev.target.checked) selected.add(i.id); else selected.delete(i.id); } render(); };
+    $('filter').oninput = render;
+    $('renewBtn').onclick = () => askApproval(chosen(canRenew));
+    $('cancelBtn').onclick = () => askCancel(chosen(canCancel));
+    $('logout').onclick = async () => { await api('/account/logout', {}); location.replace('/login'); };
+    const setLang = l => { lang = l; try { localStorage.setItem('atlaspanama_lang', l); } catch (e) {} if (dlg.open) dlg.close(); render(); };
+    $('langEs').onclick = () => setLang('es');
+    $('langEn').onclick = () => setLang('en');
+
+    const tipo = () => document.querySelector('input[name=tipo]:checked').value;
+    $('addToggle').onclick = () => { const hidden = $('addForm').classList.toggle('hidden'); $('addToggle').setAttribute('aria-expanded', !hidden); };
+    $('tipos').onchange = () => { const p = tipo() === 'inmueble'; $('propFields').classList.toggle('hidden', !p); $('entityFields').classList.toggle('hidden', p); };
+    $('addForm').onsubmit = async ev => {
+      ev.preventDefault();
+      const v = id => $(id).value.trim(), prop = tipo() === 'inmueble';
+      const showErr = text => { $('addError').textContent = text; $('addError').classList.toggle('hidden', !text); };
+      if (prop ? !v('folio') && !v('ownerName') : !v('name') && !v('ruc')) return showErr(t(prop ? 'detailsProp' : 'detailsEntity'));
+      showErr('');
+      $('addBtn').disabled = true;
+      const body = prop ? { folio: v('folio'), codigo: v('codigo'), ownerName: v('ownerName') } : { name: v('name'), ruc: v('ruc') };
+      const r = await api('/account/items', { tipo: tipo(), nickname: v('nickname'), ...body });
+      $('addBtn').disabled = false;
+      if (!r.ok) return showErr(errText(r.error));
+      ['folio', 'codigo', 'ownerName', 'name', 'ruc', 'nickname'].forEach(id => { $(id).value = ''; });
+      load();
+    };
+
+    (async () => {
+      if (new URLSearchParams(location.search).get('result') === 'paid') {
+        history.replaceState(null, '', '/account');
+        message = { kind: 'ok', text: () => t('done_paid') };
+      }
+      if (lang && !T[lang]) lang = null;
+      if (lang) render();
+      await load();
+      if (data && !listed().length) $('addToggle').click();
+    })();
+  </script>
+  <script src="/site-footer.js"></script>
+</body>
+</html>

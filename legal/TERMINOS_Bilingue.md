@@ -114,7 +114,9 @@ Atlas Panama se reserva el derecho de incluir contenido publicitario o patrocina
 
 ## 11. Subscription, Automatic Renewal, Cancellation, and Refunds
 
-The Service is offered through monthly or annual subscription plans, as described on the Platform. Subscriptions **renew automatically** at the end of each period unless the Subscriber cancels beforehand using the "Manage subscription" link included in every email Atlas Panama sends them. Cancellation takes effect at the end of the current billing period.
+The Service is offered through monthly or annual subscription plans, as described on the Platform. Subscriptions **renew automatically** at the end of each period unless the Subscriber cancels beforehand from their account on the Platform ([Log in](https://atlaspanama.com/login)), which can also be reached through the link included in the reports Atlas Panama sends them. The Subscriber may cancel all of their subscriptions or only some of them. Cancellation takes effect at the end of the current billing period.
+
+**Adding properties or entities.** The Subscriber may add properties or entities to an existing subscription from their account. Before applying the change, the Platform will show the new price and any prorated charge for the rest of the current period; by approving it, the Subscriber authorizes the charge to the card already on file.
 
 **Free trial.** Each Subscriber's first subscription includes a six (6) month free trial, with no payment card required. Before the trial ends, Atlas Panama will send email reminders so the Subscriber can choose a paid plan if they wish to continue. If the Subscriber does not choose a plan before the trial ends, monitoring stops at no charge. If the Subscriber chooses a plan during the trial, the first charge is made when the trial ends. Only one free trial is allowed per person and per email address. Additional subscriptions by the same Subscriber are billed from day one.
 
@@ -124,7 +126,9 @@ If the Subscriber does not renew payment of their subscription before it expires
 
 ### 11. Suscripción, Renovación Automática, Cancelación y Reembolsos (ES)
 
-El Servicio se ofrece mediante planes de suscripción mensual o anual, según se detalla en la Plataforma. Las suscripciones **se renuevan automáticamente** al final de cada período, salvo que el Suscriptor las cancele previamente mediante el enlace "Administrar suscripción" incluido en cada correo electrónico que Atlas Panama le envía. La cancelación surtirá efecto al final del período de facturación vigente.
+El Servicio se ofrece mediante planes de suscripción mensual o anual, según se detalla en la Plataforma. Las suscripciones **se renuevan automáticamente** al final de cada período, salvo que el Suscriptor las cancele previamente desde su cuenta en la Plataforma ([Iniciar sesión](https://atlaspanama.com/login)), a la cual también se llega mediante el enlace incluido en los informes que Atlas Panama le envía. El Suscriptor puede cancelar todas sus suscripciones o solo algunas. La cancelación surtirá efecto al final del período de facturación vigente.
+
+**Agregar propiedades o entidades.** El Suscriptor puede agregar propiedades o entidades a una suscripción existente desde su cuenta. Antes de aplicar el cambio, la Plataforma le mostrará el nuevo precio y cualquier cobro proporcional por el resto del período vigente; al aprobarlo, el Suscriptor autoriza el cobro a la tarjeta ya registrada.
 
 **Prueba gratis.** La primera suscripción de cada Suscriptor incluye una prueba gratis de seis (6) meses, sin necesidad de proporcionar una tarjeta de pago. Antes de que termine la prueba, Atlas Panama le enviará recordatorios por correo electrónico para que elija un plan de pago si desea continuar. Si el Suscriptor no elige un plan antes del vencimiento de la prueba, el monitoreo se detiene sin ningún cargo. Si el Suscriptor elige un plan durante la prueba, el primer cargo se realiza al vencimiento de la prueba. Se permite una sola prueba gratis por persona y por dirección de correo electrónico. Las suscripciones adicionales del mismo Suscriptor se facturan desde el primer día.
 

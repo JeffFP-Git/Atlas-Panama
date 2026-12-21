@@ -61,7 +61,7 @@
       </div>
       <div class="total" id="total"></div>
       <button type="button" class="pay" id="payBtn" disabled></button>
-      <p class="note" data-i18n="note">Si paga antes de que termine su prueba gratis, el primer cobro será al terminar la prueba. Puede cancelar en cualquier momento con el enlace "Administrar suscripción" de sus correos. Su pago lo procesa Stripe; Atlas Panama nunca ve ni guarda los datos de su tarjeta.</p>
+      <p class="note" data-i18n="note">Si paga antes de que termine su prueba gratis, el primer cobro será al terminar la prueba. Puede cancelar en cualquier momento al iniciar sesión en atlaspanama.com/login o con el enlace de sus correos. Su pago lo procesa Stripe; Atlas Panama nunca ve ni guarda los datos de su tarjeta.</p>
     </div>
   </div>
 
@@ -80,7 +80,7 @@
         totalAnnual: '{n} seleccionadas: ${total} al año',
         payBtn: 'Continuar al pago seguro',
         payNone: 'Marque al menos una',
-        note: 'Si paga antes de que termine su prueba gratis, el primer cobro será al terminar la prueba. Puede cancelar en cualquier momento con el enlace "Administrar suscripción" de sus correos. Su pago lo procesa Stripe; Atlas Panama nunca ve ni guarda los datos de su tarjeta.',
+        note: 'Si paga antes de que termine su prueba gratis, el primer cobro será al terminar la prueba. Puede cancelar en cualquier momento al iniciar sesión en atlaspanama.com/login o con el enlace de sus correos. Su pago lo procesa Stripe; Atlas Panama nunca ve ni guarda los datos de su tarjeta.',
         success: '✅ ¡Listo! {n} propiedades/entidades seguirán monitoreadas. Le enviamos un correo de confirmación.',
         nothing: 'No hay pruebas gratis pendientes para este correo.',
         paid: 'Ya pagadas: {list}',
@@ -100,7 +100,7 @@
         totalAnnual: '{n} selected: ${total} per year',
         payBtn: 'Continue to secure payment',
         payNone: 'Tick at least one',
-        note: 'If you pay before your free trial ends, the first charge happens when the trial ends. You can cancel at any time with the "Manage subscription" link in our emails. Your payment is processed by Stripe; Atlas Panama never sees or stores your card details.',
+        note: 'If you pay before your free trial ends, the first charge happens when the trial ends. You can cancel at any time by logging in at atlaspanama.com/login or with the link in our emails. Your payment is processed by Stripe; Atlas Panama never sees or stores your card details.',
         success: '✅ Done! {n} properties/entities will keep being monitored. We\'ve sent you a confirmation email.',
         nothing: 'There are no pending free trials for this email.',
         paid: 'Already paid: {list}',
@@ -111,7 +111,7 @@
     const params = new URLSearchParams(location.search);
     const e = params.get('e') || '', tkn = params.get('t') || '';
     let lang = 'es', data = null;
-    try { lang = localStorage.getItem('lang') || lang; } catch (_) {}
+    try { lang = localStorage.getItem('atlaspanama_lang') || lang; } catch (_) {}
     if (lang !== 'en') lang = 'es';
     const t = (k, v = {}) => (TRANSLATIONS[lang][k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x] !== undefined ? v[x] : '');
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -119,7 +119,7 @@
 
     function setLang(l) {
       lang = l;
-      try { localStorage.setItem('lang', l); } catch (_) {}
+      try { localStorage.setItem('atlaspanama_lang', l); } catch (_) {}
       document.documentElement.lang = l;
       document.getElementById('langEs').classList.toggle('active', l === 'es');
       document.getElementById('langEn').classList.toggle('active', l === 'en');
@@ -192,7 +192,7 @@
         document.getElementById('loading').classList.add('hidden');
         if (!j.ok) { setLang(lang); showError('notFound'); return; }
         let saved = null;
-        try { saved = localStorage.getItem('lang'); } catch (_) {}
+        try { saved = localStorage.getItem('atlaspanama_lang'); } catch (_) {}
         if (!saved) lang = j.language;
         data = j;
         setLang(lang);
