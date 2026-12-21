@@ -76,3 +76,5 @@ dialog .actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap
   .toolbar .btn { flex: 1; }
   .toolbar label.all { flex-basis: 100%; }
 }
+.row .acts { display: flex; gap: 6px; flex-shrink: 0; }
+@media (max-width: 520px) { .row .acts { flex-direction: column; } }

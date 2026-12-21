@@ -73,6 +73,7 @@
   </section>
 
   <dialog id="dialog"></dialog>
+  <dialog id="codeDialog"></dialog>
 
   <script>
     const T = {
@@ -123,6 +124,9 @@
         r_: 'Prefiero no decir', r_sold: 'La vendí o ya no es mía', r_too_expensive: 'Es muy caro', r_unused: 'No lo uso', r_other: 'Otro',
         c_confirm: 'Sí, cancelar', c_back: 'No cancelar',
         done_renew: 'Listo. Le enviamos un correo con el detalle.', done_cancel: 'Cancelación registrada. Le enviamos un correo con el detalle.', done_paid: 'Pago recibido. Sus suscripciones están activas.',
+        k_title: 'Confirme que es usted', k_text: 'Entró con un enlace de un correo. Antes de hacer cambios, escriba el código de 6 dígitos que enviamos a {email}. No lo pediremos de nuevo en este dispositivo por 30 días.',
+        k_code: 'Código', k_ok: 'Confirmar', k_again: 'Enviar otro código', k_wrong: 'Ese código no es correcto.', k_expired: 'Ese código ya no sirve. Pida otro.', k_send: 'Algo falló. Pida otro código en un momento.', k_many: 'Demasiados códigos. Espere una hora.',
+        e_code_cancelled: 'No se hizo ningún cambio: falta confirmar con el código.',
         e_quote_changed: 'Algo cambió mientras decidía. Revise el nuevo detalle.', e_card_declined: 'Su banco rechazó el cobro y no cambiamos nada. Actualice su tarjeta e intente de nuevo.',
         e_payment_problem: 'Su último cobro falló. Actualice su tarjeta e intente de nuevo.', e_too_many_requests: 'Demasiadas búsquedas en una hora. Intente más tarde.',
         e_other: 'Algo falló y no se hizo ningún cambio. Intente de nuevo en un momento o escríbanos a operations@atlaspanama.com.'
@@ -174,6 +178,9 @@
         r_: 'I\'d rather not say', r_sold: 'I sold it or no longer own it', r_too_expensive: 'Too expensive', r_unused: 'I don\'t use it', r_other: 'Other',
         c_confirm: 'Yes, cancel', c_back: 'Don\'t cancel',
         done_renew: 'Done. We emailed you the details.', done_cancel: 'Cancellation recorded. We emailed you the details.', done_paid: 'Payment received. Your subscriptions are active.',
+        k_title: 'Confirm it\'s you', k_text: 'You came in through a link in an email. Before making changes, enter the 6-digit code we sent to {email}. We won\'t ask again on this device for 30 days.',
+        k_code: 'Code', k_ok: 'Confirm', k_again: 'Send another code', k_wrong: 'That code isn\'t right.', k_expired: 'That code no longer works. Ask for another.', k_send: 'Something failed. Ask for another code in a moment.', k_many: 'Too many codes. Wait an hour.',
+        e_code_cancelled: 'No change was made: the code is still needed.',
         e_quote_changed: 'Something changed while you were deciding. Check the new details.', e_card_declined: 'Your bank declined the charge and we changed nothing. Update your card and try again.',
         e_payment_problem: 'Your last charge failed. Update your card and try again.', e_too_many_requests: 'Too many searches in one hour. Try again later.',
         e_other: 'Something failed and no change was made. Try again in a moment or write to operations@atlaspanama.com.'
@@ -200,8 +207,39 @@
       try {
         const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, language: lang }) } : undefined);
         if (r.status === 401) { location.replace('/login'); return new Promise(() => {}); }
-        return await r.json();
+        const j = await r.json();
+        if (j.error === 'code_required') return (await askCode()) ? api(url, body) : { ok: false, error: 'code_cancelled' };
+        return j;
       } catch (e) { return { ok: false, error: 'other' }; }
+    }
+
+    // Opened from a link in an email: the first change needs a code sent to that email.
+    function askCode() {
+      return new Promise(resolve => {
+        const d = $('codeDialog');
+        let ok = false;
+        d.innerHTML = `<h2>${esc(t('k_title'))}</h2><p>${esc(t('k_text', { email: data.email }))}</p><div id="kErr" class="msg err hidden" role="alert"></div>
+          <form id="kForm"><label for="kCode">${esc(t('k_code'))}</label><input type="text" id="kCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7">
+          <div class="actions"><button type="button" class="btn" id="kBack">${esc(t('back'))}</button><button class="btn primary" id="kOk">${esc(t('k_ok'))}</button></div></form>
+          <p class="note"><button type="button" class="link" id="kAgain">${esc(t('k_again'))}</button></p>`;
+        const err = key => { $('kErr').textContent = key ? t(key) : ''; $('kErr').classList.toggle('hidden', !key); };
+        const send = async () => { err(null); const r = await api('/account/login', { email: data.email }); if (!r.ok) err(r.error === 'too_many_requests' ? 'k_many' : 'k_send'); };
+        $('kBack').onclick = () => d.close();
+        $('kAgain').onclick = send;
+        d.onclose = () => resolve(ok);
+        $('kForm').onsubmit = async ev => {
+          ev.preventDefault();
+          $('kOk').disabled = true;
+          const r = await api('/account/login/verify', { email: data.email, code: $('kCode').value });
+          if (r.ok) { ok = true; d.close(); return; }
+          $('kOk').disabled = false;
+          $('kCode').value = '';
+          err(r.error === 'expired' ? 'k_expired' : r.error === 'wrong' ? 'k_wrong' : 'k_send');
+        };
+        d.showModal();
+        $('kCode').focus();
+        send();
+      });
     }
 
     function detail(i) {
@@ -249,7 +287,7 @@
       const order = { ending: 0, active: 1, trial: 2, ended: 3 };
       $('list').innerHTML = visible().sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, 'es', { numeric: true })).map(i =>
         `<div class="row"><label><input type="checkbox" value="${esc(i.id)}" ${selected.has(i.id) ? 'checked' : ''}><span><span class="name">${esc(i.name)}</span><br><span class="sub"><span class="badge ${i.state}">${esc(t('s_' + i.state))}</span> ${esc(detail(i))}</span></span></label>
-        ${canRenew(i) ? `<button type="button" class="btn small" data-renew="${esc(i.id)}">${esc(t('renew'))}</button>` : canCancel(i) ? `<button type="button" class="btn small danger" data-cancel="${esc(i.id)}">${esc(t('cancel'))}</button>` : ''}</div>`).join('');
+        <span class="acts">${canRenew(i) ? `<button type="button" class="btn small" data-renew="${esc(i.id)}">${esc(t('renew'))}</button>` : ''}${canCancel(i) ? `<button type="button" class="btn small danger" data-cancel="${esc(i.id)}">${esc(t('cancel'))}</button>` : ''}</span></div>`).join('');
       renderToolbar();
     }
 
