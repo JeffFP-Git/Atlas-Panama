@@ -15,6 +15,7 @@ import * as analytics from './lib/analytics.js';
 import * as leads from './lib/leads.js';
 import { campaignResults, campaignResultsHtml } from './lib/campaigns.js';
 import { buildDailyReport, sendDailyReport, startDailyReport } from './lib/dailyReport.js';
+import { startCaptchaBalanceCheck, lastBalance as lastCaptchaBalance } from './lib/captchaBalance.js';
 import * as scheduler from './lib/dailyScheduler.js';
 import { sendEmail, sendWelcomeEmail, sendTrialConvertedEmail, sendKeepConfirmedEmail } from './lib/email.js';
 import { getStripeClient, createCheckoutSession, createMultiCheckoutSession, createManageSession, PRICING } from './lib/stripe.js';
@@ -587,6 +588,7 @@ app.get('/admin/storage-check', requireAdminApiKey, (_req, res) => {
     storageFirstUsedAt,
     serverStartedAt: SERVER_STARTED_AT,
     processes: processStats(),
+    captcha: lastCaptchaBalance(),
     subscriptionRequests: storage.listSubscriptionRequests().length,
     // Last daily check per active subscription (date of its newest snapshot)
     lastChecks: storage.listSubscriptionRequests({ confirmed: true, status: 'confirmed' }).map(s => ({
@@ -2843,6 +2845,7 @@ try {
     setImmediate(() => {
       initializeScheduler();
       startDailyReport();
+      startCaptchaBalanceCheck();
       leads.startLeadReminders();
       try {
         const seeded = trials.seedFromExistingSubscriptions(storage.listSubscriptionRequests());
